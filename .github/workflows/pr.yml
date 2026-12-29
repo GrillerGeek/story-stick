@@ -34,3 +34,44 @@ jobs:
 
       - name: Test core
         run: cargo test --locked -p story-stick-core
+
+  native-linux-check:
+    if: github.event_name == 'pull_request'
+    permissions: {}
+    name: Check Linux GUI dependency graph
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    env:
+      CARGO_BUILD_JOBS: '2'
+      STORY_STICK_SERVER_URL: https://example.invalid
+    steps:
+      - name: Fetch exact public pull-request head without credentials
+        shell: bash
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GIT_TERMINAL_PROMPT: '0'
+          GIT_CONFIG_NOSYSTEM: '1'
+          GIT_CONFIG_GLOBAL: /dev/null
+        run: |
+          set -euo pipefail
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]
+          [[ "$PR_HEAD_SHA" =~ ^[a-f0-9]{40}$ ]]
+          git init .
+          git remote add origin https://github.com/GrillerGeek/story-stick.git
+          git -c credential.helper= -c http.extraheader= -c core.hooksPath=/dev/null fetch --depth=1 origin "refs/pull/$PR_NUMBER/head"
+          git -c core.hooksPath=/dev/null checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$PR_HEAD_SHA"
+      - name: Install existing qualified Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            build-essential pkg-config libx11-dev libxcb1-dev \
+            libxkbcommon-dev libwayland-dev libegl1-mesa-dev libudev-dev
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+      - name: Record actual selected zbus parent paths
+        run: cargo tree --locked -p story-stick-app --target x86_64-unknown-linux-gnu --invert zbus@5.19.1
+      - name: Compile Linux GUI library without running the app
+        run: cargo check --locked -p story-stick-app --lib --target x86_64-unknown-linux-gnu
