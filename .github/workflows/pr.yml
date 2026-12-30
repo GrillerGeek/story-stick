@@ -72,6 +72,8 @@ jobs:
         with:
           targets: x86_64-unknown-linux-gnu
       - name: Record actual selected zbus parent paths
-        run: cargo tree --locked -p story-stick-app --target x86_64-unknown-linux-gnu --invert zbus@5.19.1
+        run: |
+          cargo tree --locked -p zbus --depth 0 --target x86_64-unknown-linux-gnu
+          cargo tree --locked -p story-stick-app --target x86_64-unknown-linux-gnu --invert zbus
       - name: Compile Linux GUI library without running the app
         run: cargo check --locked -p story-stick-app --lib --target x86_64-unknown-linux-gnu
